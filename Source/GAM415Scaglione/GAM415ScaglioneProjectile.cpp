@@ -8,6 +8,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraComponent.h"
+#include "PerlinProcTerrain.h"
 
 AGAM415ScaglioneProjectile::AGAM415ScaglioneProjectile() 
 {
@@ -74,9 +75,23 @@ void AGAM415ScaglioneProjectile::OnHit(UPrimitiveComponent* HitComp, AActor* Oth
 		float frameNum = UKismetMathLibrary::RandomFloatInRange(0.f, 3.f);
 
 		auto Decal = UGameplayStatics::SpawnDecalAtLocation(GetWorld(), baseMat, FVector(UKismetMathLibrary::RandomFloatInRange(20.f, 40.f)), Hit.Location, Hit.Normal.Rotation(), 0.f);
-		auto MatInstance = Decal->CreateDynamicMaterialInstance();
+		
+		//Null check
+		if (Decal)
+		{
+			auto MatInstance = Decal->CreateDynamicMaterialInstance();
+			if (MatInstance)
+			{
+				MatInstance->SetVectorParameterValue("Color", randColor);
+				MatInstance->SetScalarParameterValue("Frame", frameNum);
+			}
+		}
+		
+		APerlinProcTerrain* procTerrain = Cast<APerlinProcTerrain>(OtherActor);
 
-		MatInstance->SetVectorParameterValue("Color", randColor);
-		MatInstance->SetScalarParameterValue("Frame", frameNum);
+		if (procTerrain)
+		{
+			procTerrain->AlterMesh(Hit.ImpactPoint);
+		}
 	}
 }
