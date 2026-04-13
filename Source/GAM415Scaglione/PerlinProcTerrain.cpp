@@ -38,16 +38,27 @@ void APerlinProcTerrain::Tick(float DeltaTime)
 
 void APerlinProcTerrain::AlterMesh(FVector impactPoint)
 {
+	//Converts the world-space impact point to the terrain's local space
+	FVector localImpact = ActorToWorld().InverseTransformPosition(impactPoint);
+
+	bool bChanged = false;
+	
 	//Checks number of vertices on the mesh itself
 	for (int i = 0; i < Vertices.Num(); i++)
 	{
-		FVector tempVector = impactPoint - this->GetActorLocation();
-
-		if (FVector(Vertices[i] - tempVector).Size() < radius)
+		//Checks distance between vertex and the impact point in local space
+		if (FVector::Dist(Vertices[i], localImpact) < radius)
 		{
-			Vertices[i] = Vertices[i] - Depth;
-			ProcMesh->UpdateMeshSection(sectionID, Vertices, Normals, UV0, UpVertexColors, TArray<FProcMeshTangent>());
+			//Moves the vertex down
+			Vertices[i].Z -= 50.0f;
+			bChanged = true;
 		}
+	}
+
+	if (bChanged)
+	{
+		//Updates the mesh section so the change actually renders
+		ProcMesh->UpdateMeshSection(sectionID, Vertices, Normals, UV0, UpVertexColors, TArray<FProcMeshTangent>());
 	}
 }
 
