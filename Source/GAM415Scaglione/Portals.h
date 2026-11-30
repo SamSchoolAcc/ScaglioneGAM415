@@ -10,7 +10,7 @@
 #include "Components/ArrowComponent.h"
 #include "Portals.generated.h"
 
-class GAM415ScaglioneCharacter;
+class AGAM415ScaglioneCharacter;
 
 UCLASS()
 class GAM415SCAGLIONE_API APortals : public AActor
@@ -49,6 +49,9 @@ public:
 
 	UPROPERTY(EditAnywhere)
 	UMaterialInterface* mat;
+
+	UPROPERTY()
+	UMaterialInstanceDynamic* portalDMI;
 
 	//Teleport when player overlaps
 	UFUNCTION()

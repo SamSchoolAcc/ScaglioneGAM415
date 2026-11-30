@@ -57,7 +57,7 @@ void AGAM415ScaglioneProjectile::BeginPlay()
 		{
 			//Applies 2D texture/material to 3D mesh
 			ballMesh->SetMaterial(0, dmiMat);
-			dmiMat->SetVectorParameterValue("ProjColor", randColor);
+			dmiMat->SetVectorParameterValue(FName("DiffuseColor"), randColor);
 		}
 	}
 }
@@ -126,6 +126,6 @@ void AGAM415ScaglioneProjectile::OnHit(UPrimitiveComponent* HitComp, AActor* Oth
 		}
 
 		//Final cleanup
-		SetLifeSpan(0.2f);
+		Destroy();
 	}
 }

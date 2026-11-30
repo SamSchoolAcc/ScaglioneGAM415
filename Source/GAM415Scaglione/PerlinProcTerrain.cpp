@@ -13,7 +13,8 @@ APerlinProcTerrain::APerlinProcTerrain()
 
 	//Creates default subobject and sets up attachment
 	ProcMesh = CreateDefaultSubobject<UProceduralMeshComponent>("Procedural Mesh");
-	ProcMesh->SetupAttachment(GetRootComponent());
+	RootComponent = ProcMesh;
+	ProcMesh->bUseAsyncCooking = true;
 
 }
 
@@ -22,10 +23,20 @@ void APerlinProcTerrain::BeginPlay()
 {
 	Super::BeginPlay();
 
+	Vertices.Empty();
+	Triangles.Empty();
+	UV0.Empty();
+	Normals.Empty();
+	Tangents.Empty();
+
 	CreateVertices();
 	CreateTriangles();
-	ProcMesh->CreateMeshSection(sectionID, Vertices, Triangles, Normals, UV0, UpVertexColors, TArray<FProcMeshTangent>(), true);
-	ProcMesh->SetMaterial(0, Mat);
+	UKismetProceduralMeshLibrary::CalculateTangentsForMesh(Vertices, Triangles, UV0, Normals, Tangents);
+	ProcMesh->CreateMeshSection(sectionID, Vertices, Triangles, Normals, UV0, UpVertexColors, Tangents, true);
+	if (Mat)
+	{
+		ProcMesh->SetMaterial(0, Mat);
+	}
 	
 }
 
@@ -38,27 +49,32 @@ void APerlinProcTerrain::Tick(float DeltaTime)
 
 void APerlinProcTerrain::AlterMesh(FVector impactPoint)
 {
-	//Converts the world-space impact point to the terrain's local space
-	FVector localImpact = ActorToWorld().InverseTransformPosition(impactPoint);
+	if (Vertices.Num() == 0 || !ProcMesh)
+	{
+		return;
+	}
+
+	const FVector localImpact = ActorToWorld().InverseTransformPosition(impactPoint);
+	const float radiusSq = radius * radius;
+	const float deformZ = (Depth.Z != 0.0f) ? Depth.Z : -50.0f;
 
 	bool bChanged = false;
-	
-	//Checks number of vertices on the mesh itself
-	for (int i = 0; i < Vertices.Num(); i++)
+
+	for (int32 i = 0; i < Vertices.Num(); i++)
 	{
-		//Checks distance between vertex and the impact point in local space
-		if (FVector::Dist(Vertices[i], localImpact) < radius)
+		const float distSq = FVector::DistSquared(Vertices[i], localImpact);
+		if (distSq < radiusSq)
 		{
-			//Moves the vertex down
-			Vertices[i].Z -= 50.0f;
+			const float falloff = 1.0f - (FMath::Sqrt(distSq) / FMath::Max(radius, 1.0f));
+			Vertices[i].Z += deformZ * falloff;
 			bChanged = true;
 		}
 	}
 
 	if (bChanged)
 	{
-		//Updates the mesh section so the change actually renders
-		ProcMesh->UpdateMeshSection(sectionID, Vertices, Normals, UV0, UpVertexColors, TArray<FProcMeshTangent>());
+		UKismetProceduralMeshLibrary::CalculateTangentsForMesh(Vertices, Triangles, UV0, Normals, Tangents);
+		ProcMesh->CreateMeshSection(sectionID, Vertices, Triangles, Normals, UV0, UpVertexColors, Tangents, true);
 	}
 }
 
@@ -71,7 +87,6 @@ void APerlinProcTerrain::CreateVertices()
 		for (int Y = 0; Y <= YSize; Y++)
 		{
 			float Z = FMath::PerlinNoise2D(FVector2D(X * NoiseScale + 0.1, Y * NoiseScale + 0.1)) * ZMultiplier;
-			GEngine->AddOnScreenDebugMessage(-1, 999.0f, FColor::Yellow, FString::Printf(TEXT("Z %f"), Z));
 			Vertices.Add(FVector(X * Scale, Y * Scale, Z));
 			UV0.Add(FVector2D(X * UVScale, Y * UVScale));
 		}

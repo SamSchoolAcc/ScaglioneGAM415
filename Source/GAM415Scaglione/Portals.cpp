@@ -4,6 +4,7 @@
 #include "Portals.h"
 #include "GAM415ScaglioneCharacter.h"
 #include "Kismet/GameplayStatics.h"
+#include "Camera/PlayerCameraManager.h"
 
 // Sets default values
 APortals::APortals()
@@ -27,6 +28,10 @@ APortals::APortals()
 	//Disables collision for mesh
 	mesh->SetCollisionResponseToAllChannels(ECR_Ignore);
 
+	sceneCapture->bCaptureEveryFrame = true;
+	sceneCapture->bCaptureOnMovement = true;
+	sceneCapture->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
+
 }
 
 // Called when the game starts or when spawned
@@ -37,13 +42,37 @@ void APortals::BeginPlay()
 	//Calls OnOverlapBegin when overlapping
 	boxComp->OnComponentBeginOverlap.AddDynamic(this, &APortals::OnOverlapBegin);
 	mesh->SetHiddenInSceneCapture(true);
-	//mesh->bCastStaticShadow(false);
-	//mesh->bCastDynamicShadow(false);
-
+	
 	//Checks if material is valid
-	if (mat)
+	if (!renderTarget)
 	{
-		mesh->SetMaterial(0, mat);
+		renderTarget = NewObject<UTextureRenderTarget2D>(this);
+		renderTarget->RenderTargetFormat = ETextureRenderTargetFormat::RTF_RGBA8;
+		renderTarget->InitAutoFormat(1024, 1024);
+		renderTarget->UpdateResourceImmediate(true);
+	}
+
+	if (sceneCapture && renderTarget)
+	{
+		sceneCapture->TextureTarget = renderTarget;
+	}
+
+	if (mat && mesh)
+	{
+		portalDMI = UMaterialInstanceDynamic::Create(mat, this);
+		mesh->SetMaterial(0, portalDMI);
+
+		if (portalDMI && OtherPortal)
+		{
+			if (!OtherPortal->renderTarget)
+			{
+				OtherPortal->renderTarget = NewObject<UTextureRenderTarget2D>(OtherPortal);
+				OtherPortal->renderTarget->RenderTargetFormat = ETextureRenderTargetFormat::RTF_RGBA8;
+				OtherPortal->renderTarget->InitAutoFormat(1024, 1024);
+				OtherPortal->renderTarget->UpdateResourceImmediate(true);
+			}
+			portalDMI->SetTextureParameterValue(FName("Texture"), OtherPortal->renderTarget);
+		}
 	}
 	
 }
@@ -94,12 +123,31 @@ void APortals::SetBool(AGAM415ScaglioneCharacter* playerChar)
 
 void APortals::UpdatePortals()
 {
-	//Calculates difference between portal locations
-	FVector Location = this->GetActorLocation() - OtherPortal->GetActorLocation();
-	FVector camLocation = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0)->GetTransformComponent()->GetComponentLocation();
-	FRotator camRotation = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0)->GetTransformComponent()->GetComponentRotation();
-	FVector CombinedLocation = camLocation + Location;
+	if (!OtherPortal || !sceneCapture)
+	{
+		return;
+	}
 
-	sceneCapture->SetWorldLocationAndRotation(CombinedLocation, camRotation);
+	APlayerCameraManager* CamManager = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0);
+	if (!CamManager)
+	{
+		return;
+	}
+
+	const FVector camLocation = CamManager->GetTransformComponent()->GetComponentLocation();
+	const FRotator camRotation = CamManager->GetTransformComponent()->GetComponentRotation();
+
+	const FTransform OtherTransform = OtherPortal->GetActorTransform();
+	const FTransform ThisTransform = this->GetActorTransform();
+
+	// Keep the capture camera positioned right on the front face of the exit portal so walls behind it never block the view
+	const FVector WorldCapturePos = ThisTransform.GetLocation() + (ThisTransform.GetRotation().GetForwardVector() * 15.0f);
+
+	// Match the player's look direction relative to the portal
+	const FRotator LocalCamRot = OtherTransform.InverseTransformRotation(camRotation.Quaternion()).Rotator();
+	const FRotator AdjustedLocalRot(LocalCamRot.Pitch, LocalCamRot.Yaw + 180.0f, LocalCamRot.Roll);
+	const FRotator WorldCaptureRot = ThisTransform.TransformRotation(AdjustedLocalRot.Quaternion()).Rotator();
+
+	sceneCapture->SetWorldLocationAndRotation(WorldCapturePos, WorldCaptureRot);
 }
 

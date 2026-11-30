@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "ProceduralMeshComponent.h"
 #include "PerlinProcTerrain.generated.h"
 
 class UProceduralMeshComponent;
@@ -20,28 +21,28 @@ public:
 
 	//Generates size of landscape
 	UPROPERTY(EditAnywhere, Meta = (ClampMin = 0))
-	int XSize = 0;
+	int XSize = 50;
 
 	UPROPERTY(EditAnywhere, Meta = (ClampMin = 0))
-	int YSize = 0;
+	int YSize = 50;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Meta = (ClampMin = 0))
-	float ZMultiplier = 1.0f;
+	float ZMultiplier = 100.0f;
 
 	UPROPERTY(EditAnywhere, Meta = (ClampMin = 0))
-	float NoiseScale = 1.0f;
+	float NoiseScale = 0.5f;
 
 	UPROPERTY(EditAnywhere, Meta = (ClampMin = 0.000001))
-	float Scale = 0;
+	float Scale = 100.0f;
 
 	UPROPERTY(EditAnywhere, Meta = (ClampMin = 0.000001))
-	float UVScale = 0;
+	float UVScale = 0.1f;
 
 	UPROPERTY(EditAnywhere)
-	float radius;
+	float radius = 300.0f;
 
 	UPROPERTY(EditAnywhere)
-	FVector Depth;
+	FVector Depth = FVector(0.0f, 0.0f, -50.0f);
 
 protected:
 	// Called when the game starts or when spawned
@@ -64,6 +65,7 @@ private:
 	TArray<int> Triangles;
 	TArray<FVector2D> UV0;
 	TArray<FVector> Normals;
+	TArray<FProcMeshTangent> Tangents;
 	TArray<FColor> UpVertexColors;
 
 	int sectionID = 0;
